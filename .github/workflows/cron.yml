@@ -1,0 +1,71 @@
+# Triggers the pilot's scheduled jobs on the deployed app. Times are UTC (IST = UTC+5:30;
+# US Eastern in December = UTC-5). Every job is safe to run late or twice, and checks the
+# Alpaca market calendar itself, so holidays and scheduler delays are handled in the app.
+#
+# Repository secrets needed: APP_URL (e.g. https://your-app.vercel.app) and CRON_SECRET.
+
+name: pilot-cron
+
+on:
+  schedule:
+    - cron: "0 12 * * 1-5"      # daily_prep        17:30 IST
+    - cron: "30 12 * * 1-5"     # premarket_scan    18:00 IST
+    - cron: "30 13 * * 1-5"     # daily_report      19:00 IST
+    - cron: "0 14 * * 1-5"      # daily_report      19:30 IST (backup; sends once per day)
+    - cron: "5 * * * *"         # inbox_check       hourly, every day
+    - cron: "45 14 * * 1-5"     # open_entries      20:15 IST (09:45 ET)
+    - cron: "*/15 15-20 * * 1-5" # intraday_cycle   20:30-02:15 IST
+    - cron: "15 20 * * 1-5"     # forced_exits      01:45 IST (15:15 ET)
+    - cron: "30 21 * * 1-5"     # eod_reconcile     03:00 IST
+    - cron: "45 21 * * 1-5"     # daily_review      03:15 IST
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Job to run
+        required: true
+        type: choice
+        options:
+          - daily_prep
+          - premarket_scan
+          - inbox_check
+          - daily_report
+          - open_entries
+          - intraday_cycle
+          - forced_exits
+          - eod_reconcile
+          - daily_review
+
+concurrency:
+  group: pilot-${{ github.event.schedule || inputs.job }}
+  cancel-in-progress: false
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Pick job
+        id: pick
+        run: |
+          case "${{ github.event.schedule }}" in
+            "0 12 * * 1-5")       JOB=daily_prep ;;
+            "30 12 * * 1-5")      JOB=premarket_scan ;;
+            "30 13 * * 1-5")      JOB=daily_report ;;
+            "0 14 * * 1-5")       JOB=daily_report ;;
+            "5 * * * *")          JOB=inbox_check ;;
+            "45 14 * * 1-5")      JOB=open_entries ;;
+            "*/15 15-20 * * 1-5") JOB=intraday_cycle ;;
+            "15 20 * * 1-5")      JOB=forced_exits ;;
+            "30 21 * * 1-5")      JOB=eod_reconcile ;;
+            "45 21 * * 1-5")      JOB=daily_review ;;
+            *)                    JOB="${{ inputs.job }}" ;;
+          esac
+          echo "job=$JOB" >> "$GITHUB_OUTPUT"
+      - name: Call the app
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -sS --fail-with-body --max-time 320 -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/jobs/${{ steps.pick.outputs.job }}"
