@@ -1,6 +1,7 @@
 // Alpaca REST client: paper trading + market data + news. Paper endpoint only (see env.ts).
 
 import { env } from "./env";
+import { refuseInSampleMode, sampleAccount, sampleMode, samplePositions } from "./sample";
 
 async function call<T>(base: string, path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${base}${path}`, {
@@ -22,7 +23,11 @@ async function call<T>(base: string, path: string, init: RequestInit = {}): Prom
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-const trading = <T>(path: string, init?: RequestInit) => call<T>(env.alpacaTradingBase, path, init);
+const trading = <T>(path: string, init?: RequestInit) => {
+  // Sample mode (local demo only) never writes to the broker.
+  if (init?.method && init.method !== "GET") refuseInSampleMode(`broker ${init.method} ${path.split("?")[0]}`);
+  return call<T>(env.alpacaTradingBase, path, init);
+};
 const data = <T>(path: string, init?: RequestInit) => call<T>(env.alpacaDataBase, path, init);
 
 export interface Account {
@@ -98,10 +103,10 @@ export interface Snapshot {
 }
 
 export const alpaca = {
-  account: () => trading<Account>("/v2/account"),
+  account: () => (sampleMode() ? sampleAccount() : trading<Account>("/v2/account")),
   clock: () => trading<Clock>("/v2/clock"),
   calendar: (start: string, end: string) => trading<CalendarDay[]>(`/v2/calendar?start=${start}&end=${end}`),
-  positions: () => trading<Position[]>("/v2/positions"),
+  positions: () => (sampleMode() ? samplePositions() : trading<Position[]>("/v2/positions")),
   asset: (symbol: string) =>
     trading<{ symbol: string; tradable: boolean; status: string; exchange: string; class: string }>(
       `/v2/assets/${encodeURIComponent(symbol)}`,

@@ -1,6 +1,12 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 }
+    { "name": "dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
+    {
+      "name": "sample",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--env-file=.env.sample.local", "node_modules/next/dist/bin/next", "start", "-p", "3001"],
+      "port": 3001
+    }
   ]
 }
