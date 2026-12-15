@@ -1,6 +1,6 @@
 // Signal engine: turns news items into scored signals. Gemini reads the news; code does the maths.
 
-import { analyzeNews, type NewsAnalysis } from "./ai";
+import { analyzeNews, isRetryableAiError, type NewsAnalysis } from "./ai";
 import { BUYABLE_EVENTS, type EventType, type Rules, type SourceKind, type Tuning } from "./config";
 import { sql } from "./db";
 import { earningsFor, profile as finnhubProfile } from "./finnhub";
@@ -322,7 +322,7 @@ export async function scoreItem(item: NewsRow, ctx: ScoringContext): Promise<Sco
  * inside the hosting time limit even when the AI is slow. Unfinished items wait for the next run.
  */
 export async function processNews(job: string, opts: { maxItems?: number; concurrency?: number; budgetMs?: number } = {}) {
-  const { maxItems = 40, concurrency = 8, budgetMs = 120_000 } = opts;
+  const { maxItems = 40, concurrency = 3, budgetMs = 120_000 } = opts;
   const deadline = Date.now() + budgetMs;
   await sql`UPDATE news_items SET processed = TRUE WHERE processed = FALSE AND published_at < now() - interval '24 hours'`;
   const rows = (await sql`SELECT id, source, source_kind, url, headline, summary, body, published_at, tickers, item_codes, insider
@@ -334,6 +334,7 @@ export async function processNews(job: string, opts: { maxItems?: number; concur
   let done = 0;
   let next = 0;
   const errors: string[] = [];
+  let rateLimited = false;
 
   const handle = async (item: NewsRow) => {
     try {
@@ -350,6 +351,12 @@ export async function processNews(job: string, opts: { maxItems?: number; concur
       shortlisted += s.filter((x) => x.status === "shortlisted").length;
       await sql`UPDATE news_items SET processed = TRUE WHERE id = ${item.id}`;
     } catch (e) {
+      if (isRetryableAiError(e)) {
+        // Rate limit or AI outage: leave the item for the next run and start no more this run.
+        rateLimited = true;
+        errors.push(`${item.id}: AI busy, retried next run`);
+        return;
+      }
       errors.push(`${item.id}: ${(e as Error).message.slice(0, 200)}`);
       // Marked processed so a failing item can't cost money on every run.
       await sql`UPDATE news_items SET processed = TRUE WHERE id = ${item.id}`.catch(() => {});
@@ -358,7 +365,7 @@ export async function processNews(job: string, opts: { maxItems?: number; concur
     }
   };
   const worker = async () => {
-    while (next < rows.length && Date.now() < deadline) await handle(rows[next++]);
+    while (next < rows.length && Date.now() < deadline && !rateLimited) await handle(rows[next++]);
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, rows.length) }, worker));
   return { items: rows.length, done, signals, shortlisted, errors };

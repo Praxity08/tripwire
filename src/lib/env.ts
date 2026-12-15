@@ -33,6 +33,8 @@ export const env = {
   aiCarefulModel: () => optional("GEMINI_CAREFUL_MODEL", "gemini-3.8-flash"),
   // Fast model used when the chosen one is slow, rate-limited or down.
   aiFallbackModel: () => optional("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite"),
+  // Gemini requests allowed per minute (the free tier's limit is low). Calls are spaced to stay under it.
+  aiRpm: () => Math.max(1, Number(optional("GEMINI_RPM", "12"))),
   // Bulk headline labels in the offline event study only.
   aiBulkModel: () => optional("GEMINI_BULK_MODEL", "gemini-3.5-flash-lite"),
   // Paid-tier prices per million tokens (Dec 2026), for the dashboard's cost tracking.

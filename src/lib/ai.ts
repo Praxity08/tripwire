@@ -15,6 +15,23 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, N
 const nonce = () => randomBytes(6).toString("hex");
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// Spaces Gemini requests so one job stays under the per-minute limit instead of bursting into 429s.
+let nextSlot = 0;
+async function pace(): Promise<void> {
+  const gap = 60_000 / env.aiRpm();
+  const now = Date.now();
+  const at = Math.max(now, nextSlot);
+  nextSlot = at + gap;
+  if (at > now) await sleep(at - now);
+}
+
+/** True when an AI call failed only because of the rate limit or a slow/down service: worth retrying later. */
+export function isRetryableAiError(e: unknown): boolean {
+  if (e instanceof ApiError) return e.status === 429 || e.status >= 500;
+  const m = e instanceof Error ? `${e.name} ${e.message}` : String(e);
+  return /\b429\b|RESOURCE_EXHAUSTED|quota|abort|timeout/i.test(m);
+}
+
 /** Wraps untrusted text (news, filings, emails) so the model treats it as data. */
 function fence(label: string, text: string) {
   const n = nonce();
@@ -80,6 +97,7 @@ async function parseCall<T extends z.ZodType>(p: {
   for (let i = 0; i < plan.length && !res; i++) {
     const step = plan[i];
     try {
+      await pace();
       res = await gemini().models.generateContent({
         model: step.model,
         contents: p.user,
@@ -97,8 +115,9 @@ async function parseCall<T extends z.ZodType>(p: {
       const status = e instanceof ApiError ? e.status : 0;
       const timedOut = e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError" || /abort/i.test(e.message));
       if (!(timedOut || status === 429 || status >= 500)) throw e;
-      // Same model again: brief pause. Switching to the fallback: go straight away.
-      if (plan[i + 1]?.model === step.model) await sleep(1500 + Math.random() * 500);
+      // Rate-limited: wait for the per-minute window to move on. Otherwise a brief pause for the same model.
+      if (status === 429) await sleep(10_000 + Math.random() * 2_000);
+      else if (plan[i + 1]?.model === step.model) await sleep(1500 + Math.random() * 500);
     }
   }
   if (!res) throw lastError instanceof Error ? lastError : new Error("AI call failed");
