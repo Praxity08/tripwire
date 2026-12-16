@@ -848,7 +848,7 @@ export default async function KarthikPage() {
             )}
           </Card>
           <Card id="instruct" title="Change a rule" subtitle="Same as emailing Tripwire: read by the AI, applied within the safety limits">
-            <InstructionForm enabled={!!env.dashboardPasscode()} />
+            <InstructionForm needsPasscode={!!env.dashboardPasscode()} />
           </Card>
           <Card id="inbox" title="Inbox" subtitle="Rule changes by email or from this page">
             {ri.emails.length === 0 ? (

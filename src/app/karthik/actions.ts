@@ -23,22 +23,23 @@ const digest = (s: string) => createHash("sha256").update(s).digest();
 export async function submitInstruction(prev: InstructionState, form: FormData): Promise<InstructionState> {
   const typed = String(form.get("instruction") ?? "");
   const res = (ok: boolean, message: string, keep = !ok): InstructionState => ({ ok, message, text: keep ? typed : "", n: prev.n + 1 });
+  // With no DASHBOARD_PASSCODE set the box is open to anyone with the link; set one to require it.
   const expected = env.dashboardPasscode();
-  if (!expected) return res(false, "The rule-change box is switched off: no passcode is set on the server.");
-  if (Date.now() < lockedUntil) return res(false, "Too many wrong passcodes. Try again in a few minutes, or email the change instead.");
-
-  const passcode = String(form.get("passcode") ?? "");
-  const text = String(form.get("instruction") ?? "").trim();
-  if (!timingSafeEqual(digest(passcode), digest(expected))) {
-    failures++;
-    if (failures >= 5) {
-      lockedUntil = Date.now() + 10 * 60_000;
-      failures = 0;
+  if (expected) {
+    if (Date.now() < lockedUntil) return res(false, "Too many wrong passcodes. Try again in a few minutes, or email the change instead.");
+    const passcode = String(form.get("passcode") ?? "");
+    if (!timingSafeEqual(digest(passcode), digest(expected))) {
+      failures++;
+      if (failures >= 5) {
+        lockedUntil = Date.now() + 10 * 60_000;
+        failures = 0;
+      }
+      await new Promise((r) => setTimeout(r, 1200));
+      return res(false, "Wrong passcode. Nothing was changed.");
     }
-    await new Promise((r) => setTimeout(r, 1200));
-    return res(false, "Wrong passcode. Nothing was changed.");
+    failures = 0;
   }
-  failures = 0;
+  const text = typed.trim();
   if (text.length < 5) return res(false, "Write the change you want, for example: “Don’t buy Tesla (TSLA) for the rest of the pilot.”");
   if (text.length > 2000) return res(false, "That’s too long. Keep the instruction under 2,000 characters.");
 
