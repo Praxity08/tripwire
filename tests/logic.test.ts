@@ -11,7 +11,7 @@ import {
   roomToMove,
   sizeFactor,
 } from "../src/lib/scoring";
-import { checkEntry, trimQty, type EntryContext } from "../src/lib/risk";
+import { checkEntry, exclusionOf, trimQty, type EntryContext } from "../src/lib/risk";
 import { DEFAULT_RULES } from "../src/lib/config";
 import {
   adjustStop,
@@ -274,5 +274,21 @@ describe("Gemini schema conversion", () => {
     expect(s.properties.amount.anyOf).toBeUndefined();
     expect(s.properties.kind.enum).toEqual(["a", "b"]);
     expect(s.required).toEqual(["amount", "kind", "list"]);
+  });
+});
+
+describe("exclusionOf (Karthik's exclusions, used for buys and for selling holdings)", () => {
+  const rules = { excluded_tickers: ["tsla"], excluded_sectors: ["Energy", "Airlines"] };
+  it("excludes by ticker, any case", () => {
+    expect(exclusionOf("TSLA", null, rules)).toMatch(/TSLA is excluded/);
+  });
+  it("excludes a held stock whose sector is banned", () => {
+    expect(exclusionOf("OXY", "Energy", rules)).toMatch(/Sector "Energy"/);
+    expect(exclusionOf("DAL", "Passenger Airlines", rules)).toMatch(/Airlines/);
+  });
+  it("leaves other stocks alone, including unknown sectors", () => {
+    expect(exclusionOf("AAPL", "Technology", rules)).toBeNull();
+    expect(exclusionOf("XYZ", null, rules)).toBeNull();
+    expect(exclusionOf("OXY", "Energy", { excluded_tickers: [], excluded_sectors: [" "] })).toBeNull();
   });
 });

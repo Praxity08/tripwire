@@ -38,6 +38,14 @@ export function maxEntryPct(rules: Rules): number {
   return Math.max(0, rules.max_position_pct - rules.entry_buffer_pct);
 }
 
+/** Why Karthik's current rules exclude this stock (by ticker or by sector), or null if they don't. */
+export function exclusionOf(ticker: string, sector: string | null, rules: Pick<Rules, "excluded_tickers" | "excluded_sectors">): string | null {
+  if (rules.excluded_tickers.map((t) => t.toUpperCase()).includes(ticker.toUpperCase())) return `${ticker} is excluded by the current rules`;
+  if (sector && rules.excluded_sectors.some((s) => s.trim() && sector.toLowerCase().includes(s.trim().toLowerCase())))
+    return `Sector "${sector}" is excluded by the current rules`;
+  return null;
+}
+
 export function checkEntry(c: EntryContext): EntryDecision {
   const { rules, tuning } = c;
   const no = (rule: string, reason: string): EntryDecision => ({ ok: false, rule, reason });
@@ -46,10 +54,8 @@ export function checkEntry(c: EntryContext): EntryDecision {
   if (!c.isMarketOpen) return no("hours", "Market is closed (regular hours only)");
   if (c.isLastPilotDay) return no("rule 3", "Last day of the pilot: no new buys");
   if (!c.newsUrl || !c.reason) return no("rule 4", "No news link or written reason");
-  if (rules.excluded_tickers.map((t) => t.toUpperCase()).includes(c.ticker.toUpperCase()))
-    return no("karthik", `${c.ticker} is excluded by the current rules`);
-  if (c.sector && rules.excluded_sectors.some((s) => c.sector!.toLowerCase().includes(s.toLowerCase())))
-    return no("karthik", `Sector "${c.sector}" is excluded by the current rules`);
+  const excluded = exclusionOf(c.ticker, c.sector, rules);
+  if (excluded) return no("karthik", excluded);
   if (rules.allowed_event_types && !rules.allowed_event_types.includes(c.eventType))
     return no("karthik", `Event type ${c.eventType} is not allowed by the current rules`);
   if (c.score < tuning.threshold)

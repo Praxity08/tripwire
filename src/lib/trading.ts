@@ -4,7 +4,7 @@ import { alpaca, type Order } from "./alpaca";
 import { sql } from "./db";
 import { env } from "./env";
 import { dayInfo, holdingDay, macroStatus, quotes, avgVolumes, type DayInfo } from "./market";
-import { checkEntry, trimQty } from "./risk";
+import { checkEntry, exclusionOf, trimQty } from "./risk";
 import {
   combineScore,
   effectiveHoursSince,
@@ -312,7 +312,7 @@ export async function forcedExits(day?: DayInfo): Promise<string[]> {
   return out;
 }
 
-/** Sells a holding when clearly negative news about it arrives, or when Karthik excludes it. */
+/** Sells a holding when clearly negative news about it arrives, or when Karthik excludes it (its ticker or its sector). */
 export async function newsAndRuleExits(): Promise<string[]> {
   const d = await dayInfo();
   if (!d.isOpen) return [];
@@ -320,7 +320,7 @@ export async function newsAndRuleExits(): Promise<string[]> {
   const open = await sql`SELECT * FROM trades WHERE status = 'open' AND exit_order_id IS NULL`;
   const out: string[] = [];
   for (const t of open) {
-    const excluded = rules.excluded_tickers.map((x) => x.toUpperCase()).includes(t.ticker);
+    const excluded = !!exclusionOf(String(t.ticker), rules.excluded_sectors.length ? await sectorOf(String(t.ticker)) : null, rules);
     const bad = await sql`SELECT id FROM signals WHERE ticker = ${t.ticker} AND direction = 'negative' AND confidence >= 0.7
                           AND created_at > ${t.entry_at ?? t.created_at} LIMIT 1`;
     if (excluded || bad.length) {
