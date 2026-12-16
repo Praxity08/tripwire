@@ -626,3 +626,15 @@
 .ins-msg{margin:2px 0 0;padding:10px 12px;border-radius:12px;background:var(--surface-2);font-size:13.5px;line-height:1.5;white-space:pre-line}
 .ins-msg.ok{background:var(--good-tint,#e7f2eb)}
 .ins-msg.no{background:var(--warn-tint,#fdf1d6)}
+/* overview: every trade */
+.at-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px}
+.at-sum>div{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:14px;background:var(--surface-2)}
+.at-sum b{font-family:var(--disp);font-size:26px;letter-spacing:-.02em;line-height:1.1}
+.at-co{display:block;font-size:11.5px;color:var(--ink-3);font-weight:400;margin-top:2px;white-space:nowrap}
+.at-st{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-size:12.5px;color:var(--ink-2)}
+.at-st.holding{color:var(--ink)}
+.at-st .tw-dot{animation:none}
+.at-more{display:inline-flex;align-items:center;gap:6px;margin-top:14px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.at-more:hover{color:var(--ink)}
+@container (max-width:520px){.at-sum{grid-template-columns:1fr}}
+.at-sum>div{min-width:0}

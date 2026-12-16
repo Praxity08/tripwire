@@ -79,8 +79,9 @@ export const tradeLog = cache(async function tradeLog() {
       t.stop_price, t.target_price, t.exit_price, t.exit_at, t.exit_reason, t.pnl, t.return_pct, t.extra_ret_vs_spy, t.mistake_type, t.status,
       s.event_type, s.source_kind, s.score, s.threshold, s.reason, s.factors_note, s.impact, s.surprise, s.surprise_method, s.confidence,
       s.source_trust, s.freshness, s.room_to_move, s.market_confirmation, s.market_regime, s.corroboration_bonus, s.cost_usd,
-      n.url, n.headline, n.published_at, n.source
+      n.url, n.headline, n.published_at, n.source, cp.name AS company
     FROM trades t JOIN signals s ON s.id = t.signal_id JOIN news_items n ON n.id = s.news_id
+    LEFT JOIN company_profiles cp ON cp.ticker = t.ticker
     WHERE t.status <> 'cancelled' ORDER BY t.created_at DESC`;
   return rows;
 });

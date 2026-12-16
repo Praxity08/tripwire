@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AllTrades, tradeViews } from "@/components/AllTrades";
 import ReturnChart from "@/components/ReturnChart";
 import { Icon } from "@/components/icons";
 import { TripwireMark } from "@/components/Logo";
@@ -42,6 +43,7 @@ export default async function Home() {
     .sort((a, b) => b.value - a.value)
     .slice(0, 8);
   const rows = week ? weekRows(week, trades, o?.rules.max_hold_days ?? 3) : [];
+  const tradeRows = tradeViews(trades, o?.positions ?? [], week, o?.rules.max_hold_days ?? 3);
 
   return (
     <>
@@ -140,6 +142,23 @@ export default async function Home() {
           )}
         </Card>
       </Row>
+
+      <Card
+        id="all-trades"
+        title="Every trade"
+        subtitle={brokerUp ? "Holdings at live broker prices · sold trades at their final result" : "Sold trades at their final result · live prices unavailable right now"}
+        right={
+          brokerUp ? (
+            <span className="tw-chip" style={{ height: 22, fontSize: 11, padding: "0 8px" }}>
+              live
+            </span>
+          ) : (
+            <></>
+          )
+        }
+      >
+        <AllTrades rows={tradeRows} />
+      </Card>
 
       <Card title="This week" subtitle="Every holding is sold within three trading days">
         {week && rows.length > 0 ? (
