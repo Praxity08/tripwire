@@ -174,8 +174,9 @@ const SIGNAL_SYSTEM = `You are the news analyst for a paper-trading pilot that b
 For each company the item is mainly about (at most 3; skip companies only mentioned in passing), return:
 - event_type: one of earnings, fda_approval, contract_win, insider_buying, buyback, analyst_upgrade, acquisition_target, bad_news, macro, other.
   * earnings: quarterly/annual results. If results missed expectations, or guidance was cut, use bad_news with direction negative.
-  * fda_approval: FDA approval, positive pivotal trial data.
-  * contract_win: a new customer contract, order or partnership with real money attached.
+  * fda_approval: ONLY a decision by the US FDA that approves or clears a drug or device (full, accelerated or label-expansion approval, 510(k) clearance, EUA), or top-line results from a pivotal (Phase 3 / registrational) trial that met its primary endpoint. NOT fda_approval (use other): submitting or filing an IND, NDA, BLA or PMA, the FDA accepting a filing, starting or enrolling a trial, Phase 1/2 data, Fast Track / Orphan / Breakthrough designations, a PDUFA date being set, and approvals by any non-US regulator (EMA, ANVISA, NMPA, PMDA, Health Canada and others).
+  * contract_win: a named outside customer agreeing to pay the company: a new contract, order, award or a paid partnership. NOT contract_win (use other): the company investing in, lending to or raising money from someone else, financing or capital-injection deals, certifications and compliance approvals (FedRAMP, ISO and similar), product launches or rolling a product out to its own brands or subsidiaries, leases or building completions for real-estate companies, routine renewals or extensions with no stated value, and vague "strategic partnership" or "collaboration" news with no money or customer commitment described.
+  * buyback: a new share repurchase authorisation or an increase to one. Completing or continuing an existing programme is other.
   * acquisition_target: the company is being acquired (its price usually jumps straight to the deal price).
   * bad_news: earnings miss, guidance cut, investigation, lawsuit loss, sudden CEO/CFO departure, delisting notice, bankruptcy, restatement, offering that dilutes shareholders.
   * analyst_upgrade: a broker upgrade or big price-target raise. Downgrades are bad_news.
@@ -188,6 +189,8 @@ For each company the item is mainly about (at most 3; skip companies only mentio
 - surprise_if_unmeasured (0.3-1): how unexpected the news is. Pre-announced or widely expected news scores low.
 - is_rumor, is_analyst_action, is_press_release: describe the item itself.
 - reason: 2-3 plain sentences a committee member can check, citing the specific facts and numbers from the item (e.g. "EPS $1.42 vs $1.21 expected; full-year revenue guidance raised to $4.1B"). Never invent numbers that are not in the item.
+
+When an item sits on the border between a stronger and a weaker type, choose the weaker one: a wrong strong label buys a stock for no real reason.
 
 Return an empty analyses list if the item is not about a specific listed company or carries no new information.`;
 
