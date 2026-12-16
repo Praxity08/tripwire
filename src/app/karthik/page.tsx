@@ -153,6 +153,7 @@ export default async function KarthikPage() {
     ["positions", "Positions", o.positions.length || openTrades.length],
     ["trades", "Trades", trades.length],
     ["rules", "Rules", current ? `v${current.id}` : null],
+    ["instruct", "Change a rule", null],
     ["rejected", "Not bought", rejected.length],
     ["trust", "Source trust", null],
     ["learning", "Learning", null],
@@ -628,6 +629,10 @@ export default async function KarthikPage() {
         </div>
       </Card>
 
+      <Card id="instruct" title="Change a rule" subtitle="Type a change in plain words. It is handled like an email from Karthik: read by the AI and applied within the safety limits">
+        <InstructionForm needsPasscode={!!env.dashboardPasscode()} />
+      </Card>
+
       <Card id="rejected" title="Signals not bought" subtitle="And what we missed: return vs the S&P 500 after the signal">
         {rejected.length === 0 ? (
           <Empty title="No signals turned down yet" icon="x">
@@ -846,9 +851,6 @@ export default async function KarthikPage() {
                 </div>
               </>
             )}
-          </Card>
-          <Card id="instruct" title="Change a rule" subtitle="Same as emailing Tripwire: read by the AI, applied within the safety limits">
-            <InstructionForm needsPasscode={!!env.dashboardPasscode()} />
           </Card>
           <Card id="inbox" title="Inbox" subtitle="Rule changes by email or from this page">
             {ri.emails.length === 0 ? (
