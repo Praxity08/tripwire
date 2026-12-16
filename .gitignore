@@ -47,3 +47,6 @@ next-env.d.ts
 
 # backup scheduler log
 scheduler.log
+
+# design handoff (not part of the app)
+design-handoff-email/
