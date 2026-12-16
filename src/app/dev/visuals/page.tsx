@@ -153,7 +153,7 @@ export default function DesignQA() {
         </Card>
         <Card title="SignalStrip" subtitle="Every signal vs the threshold">
           <SignalStrip
-            threshold={0.12}
+            threshold={0.11}
             signals={[
               { ticker: "CCL", score: 0.29, bought: false },
               { ticker: "AVO", score: 0.38, bought: false },
@@ -168,7 +168,7 @@ export default function DesignQA() {
 
       <Row layout="1-1">
         <Card title="ScoreStrip + gauge" subtitle="ACMR trade detail">
-          <ScoreStrip factors={FACTORS} bonus={0.1} bonusNote="8-K and press release agree" score={0.51} threshold={0.12} />
+          <ScoreStrip factors={FACTORS} bonus={0.1} bonusNote="8-K and press release agree" score={0.51} threshold={0.11} />
         </Card>
         <Card title="ScheduleStrip" subtitle="Tonight's schedule (IST)">
           <ScheduleStrip

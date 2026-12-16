@@ -32,7 +32,7 @@ const STEPS: { title: string; kind: "AI" | "Code" | "Broker"; body: string; more
   {
     title: "Above the line?",
     kind: "Code",
-    body: "Only scores at or above the threshold (0.12, recalibrated on 16 Dec after the first night showed real scores run lower) go further. Everything below is saved as a rejected idea with its score, and checked later to see whether Tripwire missed something.",
+    body: "Only scores at or above the threshold (0.11, recalibrated on 16 Dec after the first night showed real scores run lower) go further. Everything below is saved as a rejected idea with its score, and checked later to see whether Tripwire missed something.",
   },
   {
     title: "Risk guard",
