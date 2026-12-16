@@ -2,10 +2,11 @@ import Link from "next/link";
 import { ExplainerLayout } from "@/components/Explainer";
 import { Box } from "@/components/explainers/Box";
 import { FlowVertical } from "@/components/FlowVertical";
+import { TripwireMark } from "@/components/Logo";
 import { Card, Key, Row, Table, Tag } from "@/components/ui";
 import { Funnel, ScheduleStrip, type ScheduleLane } from "@/components/viz";
 import { DEFAULT_RULES, DEFAULT_TUNING } from "@/lib/config";
-import { funnel, health, rulesAndInbox } from "@/lib/dashboard";
+import { funnel, health, liveStatus, rulesAndInbox } from "@/lib/dashboard";
 import { getRules, getTuning } from "@/lib/state";
 
 export const dynamic = "force-dynamic";
@@ -105,13 +106,15 @@ function eveningClock(now = new Date()) {
 }
 
 export default async function HowItWorks() {
-  const [f, rules, tuning, ri, h] = await Promise.all([
+  const [f, rules, tuning, ri, h, live] = await Promise.all([
     funnel().catch(() => null),
     getRules().catch(() => null),
     getTuning().catch(() => null),
     rulesAndInbox().catch(() => null),
     health().catch(() => null),
+    liveStatus().catch(() => ({ marketOpen: null, lastRun: null })),
   ]);
+  const open = live.marketOpen === true;
   const r = rules ?? DEFAULT_RULES;
   const threshold = tuning?.threshold ?? DEFAULT_TUNING.threshold.value;
   const stop = tuning?.stop_loss_pct ?? DEFAULT_TUNING.stop_loss_pct.value;
@@ -148,6 +151,7 @@ export default async function HowItWorks() {
       }
       wide
       sections={[
+        { id: "mark", title: "The mark" },
         { id: "flow", title: "The flowchart" },
         { id: "steps", title: "Eight steps" },
         { id: "funnel", title: "The funnel" },
@@ -157,6 +161,29 @@ export default async function HowItWorks() {
         { id: "stack", title: "Built with" },
       ]}
     >
+      <Card id="mark" title="The mark" subtitle="What the logo shows, and what it is doing right now">
+        <div className="ov-mark">
+          <div className="ov-art" aria-hidden="true">
+            <div className="ov-tile">
+              <TripwireMark size={260} live={open} />
+            </div>
+            <div className="ov-cap">
+              <span className="tw-dot" style={open ? undefined : { background: "var(--ink-3)", animation: "none" }} />
+              <span>{open ? "On watch · market open" : live.marketOpen === false ? "Resting · market closed" : "Waiting for market status"}</span>
+            </div>
+          </div>
+          <div className="ov-mark-copy">
+            <p className="tw-sub" style={{ margin: 0 }}>
+              The flat lines are Tripwire waiting. The peak is a news event strong enough to trip it, and the red dot is the trip point: a trade.
+            </p>
+            <p className="tw-sub" style={{ margin: 0 }}>
+              While the US market is open, a red spark runs along the wire and the dot pulses: the system is on watch. When the market is closed, the mark
+              rests, still.
+            </p>
+          </div>
+        </div>
+      </Card>
+
       <Card id="flow" title="From headline to sell order" subtitle="The whole chain, top to bottom: one pass of the 15-minute cycle, plus the nightly loop">
         <FlowVertical
           counts={counts}
