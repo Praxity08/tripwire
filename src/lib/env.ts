@@ -59,6 +59,8 @@ export const env = {
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean),
   appUrl: () => optional("APP_URL", "").replace(/\/$/, ""),
+  // Passcode for the rule-change box on Karthik's dashboard page. Empty = the box is switched off.
+  dashboardPasscode: () => optional("DASHBOARD_PASSCODE", ""),
 
   cronSecret: () => required("CRON_SECRET"),
   pilotStart: () => optional("PILOT_START_DATE", "2026-12-14"),

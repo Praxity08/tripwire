@@ -116,7 +116,7 @@ export const learningState = cache(async function learningState() {
 export const rulesAndInbox = cache(async function rulesAndInbox() {
   const [versions, emails] = await Promise.all([
     sql`SELECT id, summary, source_email_id, effective_at, rules FROM rule_versions ORDER BY id DESC`,
-    sql`SELECT from_addr, subject, received_at, auth_pass, classification, action_taken, reply_sent FROM emails ORDER BY received_at DESC LIMIT 30`,
+    sql`SELECT id, from_addr, subject, received_at, auth_pass, classification, action_taken, reply_sent FROM emails ORDER BY received_at DESC LIMIT 30`,
   ]);
   return { versions, emails };
 });

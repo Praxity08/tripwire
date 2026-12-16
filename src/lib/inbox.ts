@@ -73,10 +73,100 @@ async function reply(m: InboxMessage, text: string) {
   });
 }
 
-async function log(m: InboxMessage, classification: string, action: string, replied: boolean) {
+
+/**
+ * Keeps only what the sender wrote in a reply: drops quoted lines ("> …") and everything from the
+ * first quote header ("On … wrote:", "-----Original Message-----", Outlook's "From: … Sent: …").
+ * A reply to the daily report then carries only the new instruction, not the report's own text.
+ */
+export function stripQuoted(text: string): string {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i].trim();
+    const next = (lines[i + 1] ?? "").trim();
+    if (/^On\b.{0,300}\bwrote:$/i.test(l) || (/^On\b/i.test(l) && /^.{0,120}wrote:$/i.test(next) && !/[.!?]$/.test(l))) break;
+    if (/^-{2,}\s*(Original|Forwarded) Message\s*-{2,}$/i.test(l)) break;
+    if (/^_{8,}$/.test(l)) break;
+    if (/^From:\s.+/i.test(l) && lines.slice(i + 1, i + 5).some((x) => /^(Sent|Date):\s/i.test(x.trim()))) break;
+    if (l.startsWith(">")) continue;
+    out.push(lines[i]);
+  }
+  return out.join("\n").trim();
+}
+
+/** One instruction to act on: an email from a verified sender, or the passcode-checked dashboard box. */
+export interface Instruction {
+  id: string;
+  from: string;
+  subject: string;
+  body: string;
+  date: Date;
+  authPass: boolean;
+}
+export interface InstructionResult {
+  classification: "rule_change" | "question" | "unclear" | "other";
+  action: string;
+  /** what Tripwire says back (emailed for an email, shown on the page for the dashboard box) */
+  reply: string | null;
+  applied: boolean;
+}
+
+/** Reads an instruction with Gemini and applies any rule change within the safety limits. */
+export async function handleInstruction(job: string, m: Instruction): Promise<InstructionResult> {
+  const current = await getRules();
+  const body = stripQuoted(m.body) || m.body.slice(0, 2000);
+  const { decision } = await classifyEmail({ job, subject: m.subject, body, currentRulesJson: JSON.stringify(current) });
+  if (!decision)
+    return {
+      classification: "unclear",
+      action: "Could not parse; no change",
+      reply: "I received your message but could not process it automatically. The current rules stay in force; please resend with the change stated plainly.",
+      applied: false,
+    };
+
+  if (decision.classification === "rule_change") {
+    const { rules, notes, failed } = applyChanges(current, decision.rule_changes, decision.add_custom_instructions);
+    const tuningDone: string[] = [];
+    for (const t of decision.tuning_changes) {
+      const rail = TUNING_RAILS[t.key];
+      const v = Math.min(rail.max, Math.max(rail.min, t.value));
+      if (v !== t.value) notes.push(`${t.key} requested ${t.value}, set to the safety limit ${v}`);
+      await setTuning(t.key as TuningKey, v, m.id);
+      tuningDone.push(`${t.key} = ${v}`);
+    }
+    const changed = JSON.stringify(rules) !== JSON.stringify(current) || tuningDone.length > 0;
+    if (failed.includes("validation") && !tuningDone.length)
+      return {
+        classification: "unclear",
+        action: "Validation failed; no change",
+        reply: `I understood this as a rule change but the result did not pass validation, so the current rules stay in force. Could you restate the change? (${decision.summary})`,
+        applied: false,
+      };
+    if (changed) await saveRules(rules, decision.summary + (tuningDone.length ? ` [${tuningDone.join(", ")}]` : ""), m.id);
+    const text = [
+      decision.reply,
+      notes.length ? `\nSafety limits applied: ${notes.join("; ")}.` : "",
+      `\nEffective from ${fmtIST(new Date())}. Positions affected by the change are adjusted at the next cycle (within 15 minutes during market hours).`,
+    ].join("");
+    return { classification: "rule_change", action: changed ? `Applied: ${decision.summary}` : "No effective change", reply: text, applied: changed };
+  }
+  if (decision.classification === "unclear")
+    return { classification: "unclear", action: "Asked for clarification; no change", reply: decision.reply, applied: false };
+  if (decision.classification === "question")
+    return {
+      classification: "question",
+      action: "Acknowledged; pointed to dashboard",
+      reply: "Thanks for your question. This channel applies changes to the pilot's rules; live figures, every trade and its reason are on the dashboard, and the daily report arrives before each US market open.",
+      applied: false,
+    };
+  return { classification: "other", action: "Logged only", reply: null, applied: false };
+}
+
+export async function logInstruction(m: Instruction, r: { classification: string; action: string }, replied: boolean) {
   await sql`INSERT INTO emails (id, from_addr, subject, body, received_at, auth_pass, classification, action_taken, reply_sent)
-            VALUES (${m.messageId}, ${m.from}, ${m.subject}, ${m.text.slice(0, 10000)}, ${m.date.toISOString()}, ${m.authPass},
-                    ${classification}, ${action}, ${replied})
+            VALUES (${m.id}, ${m.from}, ${m.subject}, ${m.body.slice(0, 10000)}, ${m.date.toISOString()}, ${m.authPass},
+                    ${r.classification}, ${r.action}, ${replied})
             ON CONFLICT (id) DO NOTHING`;
 }
 
@@ -88,65 +178,19 @@ export async function checkInbox(job: string) {
       const done = await sql`SELECT 1 FROM emails WHERE id = ${m.messageId}`;
       if (done.length) continue;
       if (m.from === env.gmailUser().toLowerCase()) continue; // our own sent copies
+      const ins: Instruction = { id: m.messageId, from: m.from, subject: m.subject, body: m.text, date: m.date, authPass: m.authPass };
 
       if (!isTrustedSender(m.from) || !m.authPass) {
         const why = !isTrustedSender(m.from) ? "sender not on the trusted list" : "sender authentication (SPF/DKIM/DMARC) failed";
-        await log(m, "untrusted", `Logged only, no action: ${why}`, false);
+        await logInstruction(ins, { classification: "untrusted", action: `Logged only, no action: ${why}` }, false);
         results.push(`ignored ${m.from} (${why})`);
         continue;
       }
 
-      const current = await getRules();
-      const { decision } = await classifyEmail({
-        job,
-        subject: m.subject,
-        body: m.text,
-        currentRulesJson: JSON.stringify(current),
-      });
-      if (!decision) {
-        await reply(m, "I received your email but could not process it automatically. The current rules stay in force; please resend with the change stated plainly.");
-        await log(m, "unclear", "Could not parse; no change", true);
-        continue;
-      }
-
-      if (decision.classification === "rule_change") {
-        const { rules, notes, failed } = applyChanges(current, decision.rule_changes, decision.add_custom_instructions);
-        const tuningDone: string[] = [];
-        for (const t of decision.tuning_changes) {
-          const rail = TUNING_RAILS[t.key];
-          const v = Math.min(rail.max, Math.max(rail.min, t.value));
-          if (v !== t.value) notes.push(`${t.key} requested ${t.value}, set to the safety limit ${v}`);
-          await setTuning(t.key as TuningKey, v, m.messageId);
-          tuningDone.push(`${t.key} = ${v}`);
-        }
-        const changed = JSON.stringify(rules) !== JSON.stringify(current) || tuningDone.length > 0;
-        if (failed.includes("validation") && !tuningDone.length) {
-          await reply(m, `I understood this as a rule change but the result did not pass validation, so the current rules stay in force. Could you restate the change? (${decision.summary})`);
-          await log(m, "unclear", "Validation failed; no change", true);
-          continue;
-        }
-        if (changed) await saveRules(rules, decision.summary + (tuningDone.length ? ` [${tuningDone.join(", ")}]` : ""), m.messageId);
-        const when = fmtIST(new Date());
-        const text = [
-          decision.reply,
-          notes.length ? `\nSafety limits applied: ${notes.join("; ")}.` : "",
-          `\nEffective from ${when}. Positions affected by the change are adjusted at the next cycle (within 15 minutes during market hours).`,
-        ].join("");
-        await reply(m, text);
-        await log(m, "rule_change", changed ? `Applied: ${decision.summary}` : "No effective change", true);
-        results.push(`applied rule change from ${m.from}`);
-      } else if (decision.classification === "unclear") {
-        await reply(m, decision.reply);
-        await log(m, "unclear", "Asked for clarification; no change", true);
-      } else if (decision.classification === "question") {
-        await reply(
-          m,
-          "Thanks for your question. This mailbox applies changes to the pilot's rules; live figures, every trade and its reason are on the dashboard, and the daily report arrives before each US market open.",
-        );
-        await log(m, "question", "Acknowledged; pointed to dashboard", true);
-      } else {
-        await log(m, "other", "Logged only", false);
-      }
+      const r = await handleInstruction(job, ins);
+      if (r.reply) await reply(m, r.reply);
+      await logInstruction(ins, r, !!r.reply);
+      results.push(`${r.classification} from ${m.from}: ${r.action}`);
     }
   } finally {
     await markRead();

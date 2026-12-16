@@ -51,6 +51,8 @@ import { costs, funnel, health, learningState, overview, rejectedSignals, return
 import { MISTAKE_LABELS, type MistakeType } from "@/lib/learning-rules";
 import { fmtDay, fmtIST } from "@/lib/time";
 import { EXIT_LABELS, pilotWeek, weekRows } from "@/lib/week";
+import { InstructionForm } from "@/components/InstructionForm";
+import { env } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Investment head" };
@@ -845,7 +847,10 @@ export default async function KarthikPage() {
               </>
             )}
           </Card>
-          <Card id="inbox" title="Inbox" subtitle="Rule changes by email">
+          <Card id="instruct" title="Change a rule" subtitle="Same as emailing Tripwire: read by the AI, applied within the safety limits">
+            <InstructionForm enabled={!!env.dashboardPasscode()} />
+          </Card>
+          <Card id="inbox" title="Inbox" subtitle="Rule changes by email or from this page">
             {ri.emails.length === 0 ? (
               <Empty title="No emails yet" icon="mail">
                 Rule changes sent by email show here with whether they were verified and applied.
@@ -861,7 +866,7 @@ export default async function KarthikPage() {
                           From {m.from_addr} · {noIst(fmtIST(m.received_at))}
                         </div>
                       </div>
-                      <Tag>Email</Tag>
+                      <Tag>{String(m.id ?? "").startsWith("dashboard-") ? "Dashboard" : "Email"}</Tag>
                     </div>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                       <Chip style={{ paddingLeft: 4 }}>

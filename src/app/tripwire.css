@@ -616,3 +616,13 @@
 .tw-seg .lv{width:7px;height:7px;border-radius:50%;background:var(--good)}
 .tw-seg.sm{height:32px}
 .tw-seg.sm>a,.tw-seg.sm>span{height:24px;padding:0 9px;font-size:12px}
+
+/* ===== Rule-change box (Karthik) ===== */
+.ins-form{display:flex;flex-direction:column;gap:10px}
+.ins-label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-2);margin-bottom:6px}
+.ins-input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid var(--border-2);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;line-height:1.45;resize:vertical}
+.ins-input:focus{outline:2px solid var(--ink);outline-offset:1px}
+.ins-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.ins-msg{margin:2px 0 0;padding:10px 12px;border-radius:12px;background:var(--surface-2);font-size:13.5px;line-height:1.5;white-space:pre-line}
+.ins-msg.ok{background:var(--good-tint,#e7f2eb)}
+.ins-msg.no{background:var(--warn-tint,#fdf1d6)}
