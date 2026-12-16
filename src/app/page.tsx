@@ -48,16 +48,7 @@ export default async function Home() {
       <section className="tw-card theme-fade ov-hero" style={{ padding: 0, borderRadius: "var(--r-xl)", overflow: "hidden" }}>
         <div className="ov-grid">
           <div className="ov-copy">
-            <div className="ov-top">
-              <p className="tw-kick" style={{ margin: 0 }}>Anchorline Capital · news-driven trading pilot</p>
-              <div className="ov-mini">
-                <span className="ov-mini-tile" aria-hidden="true">
-                  <TripwireMark size={30} live={open} />
-                </span>
-                <span className="tw-dot" style={open ? undefined : { background: "var(--ink-3)", animation: "none" }} />
-                <span>{open ? "On watch · market open" : live.marketOpen === false ? "Resting · market closed" : "Waiting for market status"}</span>
-              </div>
-            </div>
+            <p className="tw-kick">Anchorline Capital · news-driven trading pilot</p>
             <h1 className="tw-h1 ov-h">A news event trips it in. A three-day timer trips it out.</h1>
             <p className="tw-sub" style={{ fontSize: 16, maxWidth: 760 }}>
               Tripwire is Anchorline Capital’s night-shift analyst. While Coimbatore sleeps, it reads US company news and SEC filings every 15 minutes,
@@ -72,6 +63,15 @@ export default async function Home() {
               <Link className="tw-btn sec" href="/karthik">
                 Open the dashboard
               </Link>
+            </div>
+          </div>
+          <div className="ov-side">
+            <div className="ov-side-tile" aria-hidden="true">
+              <TripwireMark size={92} live={open} />
+            </div>
+            <div className="ov-side-cap">
+              <span className="tw-dot" style={open ? undefined : { background: "var(--ink-3)", animation: "none" }} />
+              <span>{open ? "On watch · market open" : live.marketOpen === false ? "Resting · market closed" : "Waiting for market status"}</span>
             </div>
           </div>
         </div>
