@@ -2,7 +2,7 @@
 // Email text is untrusted data: only a verified trusted sender can change rules, and only through
 // the structured fields below. Nothing in an email can place an order directly.
 
-import { classifyEmail } from "./ai";
+import { classifyEmail, isRetryableAiError } from "./ai";
 import { RulesSchema, type Rules, type TuningKey } from "./config";
 import { sql } from "./db";
 import { fetchUnread, sendEmail, type InboxMessage } from "./email";
@@ -173,8 +173,10 @@ export async function logInstruction(m: Instruction, r: { classification: string
 export async function checkInbox(job: string) {
   const { messages, markRead } = await fetchUnread(25);
   const results: string[] = [];
+  // Emails not handled this run (the AI was busy or down) stay unread, so the next run retries them.
+  const retryLater: number[] = [];
   try {
-    for (const m of messages) {
+    for (const [i, m] of messages.entries()) {
       const done = await sql`SELECT 1 FROM emails WHERE id = ${m.messageId}`;
       if (done.length) continue;
       if (m.from === env.gmailUser().toLowerCase()) continue; // our own sent copies
@@ -187,13 +189,28 @@ export async function checkInbox(job: string) {
         continue;
       }
 
-      const r = await handleInstruction(job, ins);
+      let r: InstructionResult;
+      try {
+        r = await handleInstruction(job, ins);
+      } catch (e) {
+        if (!isRetryableAiError(e)) throw e;
+        retryLater.push(...messages.slice(i).map((x) => x.uid));
+        results.push(`AI busy: ${messages.length - i} email(s) left unread for the next run`);
+        break;
+      }
       if (r.reply) await reply(m, r.reply);
       await logInstruction(ins, r, !!r.reply);
       results.push(`${r.classification} from ${m.from}: ${r.action}`);
     }
+  } catch (e) {
+    // Anything else unexpected: leave the unhandled emails unread rather than lose them.
+    for (const m of messages) {
+      const done = await sql`SELECT 1 FROM emails WHERE id = ${m.messageId}`.catch(() => [1]);
+      if (!done.length && !retryLater.includes(m.uid)) retryLater.push(m.uid);
+    }
+    throw e;
   } finally {
-    await markRead();
+    await markRead(retryLater);
   }
   return { checked: messages.length, results };
 }

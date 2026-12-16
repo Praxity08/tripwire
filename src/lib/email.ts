@@ -48,7 +48,7 @@ export function senderAuthenticated(authResults: string, fromAddr: string): bool
 }
 
 /** Unread messages in the inbox. Marks them read once returned (the caller stores them first). */
-export async function fetchUnread(limit = 25): Promise<{ messages: InboxMessage[]; markRead: () => Promise<void> }> {
+export async function fetchUnread(limit = 25): Promise<{ messages: InboxMessage[]; markRead: (keepUnread?: number[]) => Promise<void> }> {
   const client = new ImapFlow({
     host: "imap.gmail.com",
     port: 993,
@@ -82,12 +82,14 @@ export async function fetchUnread(limit = 25): Promise<{ messages: InboxMessage[
   }
   return {
     messages,
-    markRead: async () => {
+    /** Marks the fetched messages read, except any left for the next run (keepUnread: their uids). */
+    markRead: async (keepUnread: number[] = []) => {
       try {
-        if (messages.length) {
+        const uids = messages.map((m) => m.uid).filter((u) => !keepUnread.includes(u));
+        if (uids.length) {
           const l = await client.getMailboxLock("INBOX");
           try {
-            await client.messageFlagsAdd(messages.map((m) => m.uid).join(","), ["\\Seen"], { uid: true });
+            await client.messageFlagsAdd(uids.join(","), ["\\Seen"], { uid: true });
           } finally {
             l.release();
           }

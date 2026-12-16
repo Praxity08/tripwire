@@ -2,6 +2,7 @@
 
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { isRetryableAiError } from "@/lib/ai";
 import { env } from "@/lib/env";
 import { handleInstruction, logInstruction } from "@/lib/inbox";
 
@@ -51,6 +52,8 @@ export async function submitInstruction(prev: InstructionState, form: FormData):
     return res(r.applied, r.reply ?? "Logged. No rule change was needed.", r.classification === "unclear");
   } catch (e) {
     console.error("dashboard instruction failed", e);
+    if (isRetryableAiError(e))
+      return res(false, "The AI that reads instructions is busy right now (Google’s servers are overloaded). Nothing was changed. Try again in a minute, or email the change: emails are retried automatically.");
     return res(false, "Something went wrong reading the instruction. The current rules stay in force; try again or email the change.");
   }
 }
