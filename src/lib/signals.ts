@@ -28,6 +28,7 @@ import {
 import { eightKText } from "./sec";
 import { activeLessons, getImpacts, getRules, getTrust, getTuning } from "./state";
 import { etDate } from "./time";
+import { confirmsFdaEvent } from "./labels";
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
@@ -198,6 +199,8 @@ export async function scoreItem(item: NewsRow, ctx: ScoringContext): Promise<Sco
   let analyses: NewsAnalysis[] = [];
   let cost = 0;
   let model = "code";
+  // The full text the AI read (an 8-K's filing text is fetched below), for code checks on its labels.
+  let readText = `${item.headline}. ${item.summary ?? ""} ${item.body ?? ""}`;
   if (item.source_kind === "sec_form4") {
     const a = await insiderAnalysis(item);
     if (a) analyses = [a];
@@ -216,6 +219,7 @@ export async function scoreItem(item: NewsRow, ctx: ScoringContext): Promise<Sco
         }
       }
     }
+    if (body && body !== item.body) readText += ` ${body}`;
     const earnings = await earningsNumbers(tradable[0], ctx.day.today);
     const res = await analyzeNews({
       job: ctx.job,
@@ -250,6 +254,11 @@ export async function scoreItem(item: NewsRow, ctx: ScoringContext): Promise<Sco
     let eventType: EventType = a.event_type;
     let direction = a.direction;
     let rejected: string | null = null;
+    // Code confirms the strongest label: an "FDA approval / trial success" must say so in the text.
+    if (eventType === "fda_approval" && !confirmsFdaEvent(`${readText} ${a.reason}`)) {
+      eventType = "other";
+      rejected = "Labelled an FDA approval, but the text shows no US FDA approval or Phase 3 success";
+    }
 
     // Surprise: calculated from estimates when we have them, otherwise Gemini's judgment.
     let surprise = a.surprise_if_unmeasured;
