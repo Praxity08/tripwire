@@ -16,7 +16,7 @@ export const TUNE_LABEL: Record<
   threshold: {
     name: "Score threshold",
     unit: "",
-    rule: "Up 0.05 if trades that passed it lost vs SPY over 2 days (4+ trades). Down 0.05 if near-misses beat SPY (4+) and trading is behind the 20-trade pace.",
+    rule: "Up 0.02 if trades that passed it lost vs SPY over 2 days (4+ trades). Down 0.02 if near-misses (within 0.04 below the line) beat SPY (4+) and trading is behind the 20-trade pace.",
   },
   stop_loss_pct: {
     name: "Stop-loss",

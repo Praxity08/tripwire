@@ -197,10 +197,10 @@ describe("learning rules", () => {
   });
 
   it("moves the threshold one step on enough evidence", () => {
-    const cur = { value: 0.35, min: 0.25, max: 0.5 };
-    expect(adjustThreshold(cur, [-1, -2, 0.5, -1], [], false)?.newValue).toBe(0.4);
+    const cur = { value: 0.12, min: 0.08, max: 0.25 };
+    expect(adjustThreshold(cur, [-1, -2, 0.5, -1], [], false)?.newValue).toBe(0.14);
     expect(adjustThreshold(cur, [-1, -2], [], false)).toBeNull();
-    expect(adjustThreshold(cur, [1, 2, 1, 1], [2, 3, 1, 4], true)?.newValue).toBe(0.3);
+    expect(adjustThreshold(cur, [1, 2, 1, 1], [2, 3, 1, 4], true)?.newValue).toBe(0.1);
     expect(adjustThreshold(cur, [1, 2, 1, 1], [2, 3, 1, 4], false)).toBeNull();
   });
 

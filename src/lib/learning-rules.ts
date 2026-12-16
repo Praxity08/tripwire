@@ -70,8 +70,8 @@ export interface Bounded {
 export type Adjustment = { newValue: number; reason: string } | null;
 
 /**
- * Threshold: raise 0.05 if traded signals lost vs SPY on average (≥4 trades); lower 0.05 if
- * near-miss rejected signals (0.25–0.35 band below threshold) beat SPY on average (≥4) and the
+ * Threshold: raise 0.02 if traded signals lost vs SPY on average (≥4 trades); lower 0.02 if
+ * near-miss rejected signals (the 0.04 band just below the threshold) beat SPY on average (≥4) and the
  * system is behind pace for its trade target.
  */
 export function adjustThreshold(
@@ -81,12 +81,12 @@ export function adjustThreshold(
   behindPace: boolean,
 ): Adjustment {
   if (tradedExtraRets.length >= 4 && avg(tradedExtraRets) < 0) {
-    const nv = r3(clamp(cur.value + 0.05, cur.min, cur.max));
+    const nv = r3(clamp(cur.value + 0.02, cur.min, cur.max));
     if (nv !== cur.value)
       return { newValue: nv, reason: `Trades that passed the threshold lost ${avg(tradedExtraRets).toFixed(2)} pts vs SPY on average (${tradedExtraRets.length} trades)` };
   }
   if (behindPace && nearMissExtraRets.length >= 4 && avg(nearMissExtraRets) > 0) {
-    const nv = r3(clamp(cur.value - 0.05, cur.min, cur.max));
+    const nv = r3(clamp(cur.value - 0.02, cur.min, cur.max));
     if (nv !== cur.value)
       return { newValue: nv, reason: `Near-miss signals beat SPY by ${avg(nearMissExtraRets).toFixed(2)} pts on average (${nearMissExtraRets.length}) and trading is behind pace` };
   }

@@ -44,7 +44,7 @@ score = impact × surprise × confidence × source_trust × freshness
         × room_to_move × market_confirmation × market_regime
 ```
 
-The score usually lands between 0 and about 1.2. Only news scoring at or above **0.35** becomes a trade, and higher scores go first. Where a factor can be measured from data, code measures it. Gemini judges only what data can't settle.
+The score usually lands between 0 and about 1.2. Only news scoring at or above the threshold (**0.12**, recalibrated on 16 Dec from 0.35 after the first pilot night: 112 signals, best 0.196) becomes a trade, and higher scores go first. Where a factor can be measured from data, code measures it. Gemini judges only what data can't settle.
 
 ### 2.1 Factors
 
@@ -159,7 +159,7 @@ Code assigns the type; Gemini writes the explanation.
 | **Market dragged it down** | Stock beat SPY but still lost money because the whole market fell | Nothing. Logged only; the news call was right |
 | **Stopped out too early** | Stop-loss hit, then the stock recovered above the buy price within the 3 days | Stop-loss level |
 | **Sold too early** | Take-profit hit, then the stock rose more than another 3% | Take-profit level |
-| **Missed opportunity** | Rejected signal scoring 0.25–0.35 that then beat SPY by more than 3% | Threshold |
+| **Missed opportunity** | Rejected signal scoring within 0.04 below the threshold that then beat SPY by more than 3% | Threshold |
 
 ### 3.3 Automatic updates
 
@@ -169,7 +169,7 @@ Small, limited steps. A single result can't swing the system.
 |---|---|---|
 | **Source trust** | After every closed trade, formula in 2.4 | 0.2–1.5 |
 | **Event-type impact** | Live results are blended into the event study, each live trade counting as 3 historical events | At most ±0.1 per day; 0–1 |
-| **Threshold** | Raise by 0.05 if trades that passed it lost vs SPY on average over the last 2 days (at least 4 trades). Lower by 0.05 if near-miss rejected signals (0.25–0.35) beat SPY on average (at least 4) **and** the system is behind pace for 20 trades | 0.25–0.50, one step per day |
+| **Threshold** | Raise by 0.02 if trades that passed it lost vs SPY on average over the last 2 days (at least 4 trades). Lower by 0.02 if near-miss rejected signals (within 0.04 below the threshold) beat SPY on average (at least 4) **and** the system is behind pace for 20 trades | 0.25–0.50, one step per day |
 | **Room to move** | If 2 or more "already priced in" losses in a day, start the penalty 0.5 points earlier (e.g. at +1.5% instead of +2%) | Penalty starts between +1% and +3% |
 | **Stop-loss** | If more than half of stop-outs (at least 3) recovered, widen by 1 point | −3% to −6% |
 | **Take-profit** | If more than half of take-profits (at least 3) kept rising, raise by 1 point | +4% to +10% |
@@ -213,7 +213,7 @@ US markets are on EST in December. Open = 20:00 IST, close = 02:30 IST.
 2. **Cash only.** Spending is limited to settled `cash` minus a 5% buffer, never Alpaca's margin buying power. No shorting, no options.
 3. **3-trading-day exit.** Entry day counts as day 1, and the position is sold by 01:45 IST on day 3. No new buys on the last day of the window.
 4. **Every order needs a news link.** Each order must reference a stored news item or filing with a working URL and a written reason, or it is refused.
-5. **Minimum quality.** Score must be at least the threshold: 0.35 at the start, which the learning loop may move between 0.25 and 0.50 (section 3). A quiet day is allowed.
+5. **Minimum quality.** Score must be at least the threshold: 0.12 (recalibrated from 0.35 on 16 Dec), which the learning loop may move between 0.08 and 0.25 (section 3). A quiet day is allowed.
 6. **Regular hours only, liquid stocks only.** Price > $5, average daily volume > 1M shares.
 7. **One position per ticker.** No adding to a stock already held.
 8. **Exits on every position.** Bracket order: stop-loss −4%, take-profit +6% at the start. The learning loop may adjust them within −3% to −6% and +4% to +10% (section 3).
@@ -243,7 +243,7 @@ Three pages: `/karthik`, `/family`, `/anand`. Read-only. Graders must be able to
 | **Portfolio vs market chart** | Portfolio value against SPY, both starting at 100, over the pilot |
 | **Open positions** | Ticker, entry time and price, current price, P&L, % of portfolio (bar showing room under the 10% cap), day 1/2/3 of the holding limit and its sell deadline, stop-loss and take-profit levels |
 | **Trade log** | Every trade: time, ticker, buy or sell, quantity, price, P&L, why it was sold (stop, target, time limit). Click a trade to see the written reason, the news link(s), the source, and all 8 score factors as a bar chart |
-| **Rejected signals** | News that was scored but not traded, and why: below 0.35, a risk-guard rule (which one), or a Fed/CPI blackout. Shows the system is selective, not just busy |
+| **Rejected signals** | News that was scored but not traded, and why: below the threshold, a risk-guard rule (which one), or a Fed/CPI blackout. Shows the system is selective, not just busy |
 | **Source trust** | Current trust per source and how it changed over the week, with the trades that moved it |
 | **What the system learned** | Each night's learning changes (before → after, reason, trades behind it, and any undone), active lessons for Gemini with their evidence, and a chart of mistakes by type |
 | **Event study** | Each event type's count, average extra return over 1/2/3 days vs SPY, how often it beat SPY, and the impact value it produced |
@@ -301,7 +301,7 @@ Assumes all 14 families hold equal shares, so one family owns 1/14 of the portfo
 - **Scheduler (decided):** GitHub Actions schedule (`.github/workflows/cron.yml`) calling `/api/jobs/<name>` with a bearer secret. GitHub can run late or skip runs, so every job is safe to run late or twice and the important ones have backups. cron-job.org can be added as a second trigger.
 - **Macro calendar:** add the week's Fed/CPI/jobs release times with `scripts/migrate.ts --macro NAME=ISO-TIME` before go-live.
 - **Trading window:** confirm whether it moved with the deadline.
-- **Score threshold:** calibrate 0.35 with the event study (2.6). Multiplying in more factors may push scores lower, so expect the threshold to move.
+- **Score threshold:** calibrated. 0.35 proved unreachable on the first live night (best of 112 signals 0.196, mean 0.027), so it was reset to 0.12 on 16 Dec.
 - **SEC contact:** EDGAR requires a contact name and email in every automated request. The user picks what to use.
 - **Finnhub key:** the user signs up for a free Finnhub account (and Alpha Vantage as backup). Free-tier limits and estimate coverage need checking.
 - **Volume data:** Alpaca's free market data covers only IEX, a small share of all US trading. Relative volume compares IEX with IEX, so it still works as a signal, but absolute numbers will look low.

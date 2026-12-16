@@ -187,7 +187,7 @@ export async function dailyReview(job: string) {
   const behindPace = pilot.length > 0 && tradeCount < rules.min_trades_target * (elapsed / pilot.length);
   const th = tuningRows.threshold.value;
   const near = await sql`SELECT outcome_extra_ret_1d FROM signals WHERE status = 'rejected' AND rejected_reason LIKE 'Score%'
-                         AND score >= ${th - 0.1} AND score < ${th} AND outcome_extra_ret_1d IS NOT NULL`;
+                         AND score >= ${th - 0.04} AND score < ${th} AND outcome_extra_ret_1d IS NOT NULL`;
   await tryTune(
     "threshold",
     adjustThreshold(tuningRows.threshold, closed.map((c) => Number(c.extra_ret_vs_spy)), near.map((n) => Number(n.outcome_extra_ret_1d)), behindPace),

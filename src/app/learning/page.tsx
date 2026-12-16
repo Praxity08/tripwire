@@ -57,7 +57,7 @@ const MISTAKES: { k: MistakeType; spot: string; updates: string }[] = [
   },
   {
     k: "missed_opportunity",
-    spot: "A rejected idea scoring just under the line (0.25–0.35) beat the market by more than 3%.",
+    spot: "A rejected idea scoring just under the line (within 0.04 of it) beat the market by more than 3%.",
     updates: "Threshold",
   },
   {

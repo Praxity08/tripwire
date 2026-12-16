@@ -102,7 +102,7 @@ const VOICE = [
     c: "A buy",
   },
   {
-    q: "Nothing tripped today. I scored 14 news items; the best was 0.29, below my 0.35 line, so I made no trades. Three open positions are on day 2 of 3.",
+    q: "Nothing tripped today. I scored 14 news items; the best was 0.10, below my 0.12 line, so I made no trades. Three open positions are on day 2 of 3.",
     c: "A quiet night",
   },
   {

@@ -130,7 +130,9 @@ export const DEFAULT_RULES: Rules = {
 
 /** Tuning settings the learning loop may move within bounds (ARCHITECTURE.md 3.3). */
 export const DEFAULT_TUNING = {
-  threshold: { value: 0.35, min: 0.25, max: 0.5 },
+  // Recalibrated 16 Dec from 0.35: a product of 8 factors lands far lower than first assumed
+  // (pilot night 1: 112 signals, best 0.196, mean 0.027), so 0.35 could never be reached.
+  threshold: { value: 0.12, min: 0.08, max: 0.25 },
   stop_loss_pct: { value: 4, min: 3, max: 6 },
   take_profit_pct: { value: 6, min: 4, max: 10 },
   room_start_pct: { value: 2, min: 1, max: 3 },
