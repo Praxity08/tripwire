@@ -122,6 +122,8 @@ function ctx(over: Partial<EntryContext> = {}): EntryContext {
     dayPnlPct: 0,
     isMarketOpen: true,
     isLastPilotDay: false,
+    pilotTradeCount: 0,
+    minutesToClose: 300,
     isMacroDay: false,
     inMacroBlackout: false,
     ...over,
@@ -153,7 +155,7 @@ describe("risk guard", () => {
     expect(checkEntry(ctx({ avgVolume: 200_000 })).ok).toBe(false);
     expect(checkEntry(ctx({ heldTickers: new Set(["ABC"]) })).ok).toBe(false);
     expect(checkEntry(ctx({ dayPnlPct: -6 })).ok).toBe(false);
-    expect(checkEntry(ctx({ isLastPilotDay: true })).ok).toBe(false);
+    expect(checkEntry(ctx({ isLastPilotDay: true, pilotTradeCount: 20 })).ok).toBe(false);
     expect(checkEntry(ctx({ newsUrl: null })).ok).toBe(false);
     expect(checkEntry(ctx({ isMarketOpen: false })).ok).toBe(false);
     expect(checkEntry(ctx({ inMacroBlackout: true })).ok).toBe(false);
@@ -290,5 +292,25 @@ describe("exclusionOf (Karthik's exclusions, used for buys and for selling holdi
     expect(exclusionOf("AAPL", "Technology", rules)).toBeNull();
     expect(exclusionOf("XYZ", null, rules)).toBeNull();
     expect(exclusionOf("OXY", "Energy", { excluded_tickers: [], excluded_sectors: [" "] })).toBeNull();
+  });
+});
+
+describe("last pilot day catch-up", () => {
+  it("buys while the pilot is short of its trade target and there is time before the forced sale", () => {
+    const d = checkEntry(ctx({ isLastPilotDay: true, pilotTradeCount: 16, minutesToClose: 300 }));
+    expect(d.ok).toBe(true);
+    if (d.ok) expect(d.notes.join(" ")).toContain("17 of 20");
+  });
+  it("stops once the target is met", () => {
+    const d = checkEntry(ctx({ isLastPilotDay: true, pilotTradeCount: 20, minutesToClose: 300 }));
+    expect(d.ok).toBe(false);
+    if (!d.ok) expect(d.rule).toBe("rule 3");
+  });
+  it("stops 2.5 hours before the close", () => {
+    expect(checkEntry(ctx({ isLastPilotDay: true, pilotTradeCount: 16, minutesToClose: 150 })).ok).toBe(false);
+    expect(checkEntry(ctx({ isLastPilotDay: true, pilotTradeCount: 16, minutesToClose: null })).ok).toBe(false);
+  });
+  it("ignores the target on other days", () => {
+    expect(checkEntry(ctx({ pilotTradeCount: 40, minutesToClose: 100 })).ok).toBe(true);
   });
 });

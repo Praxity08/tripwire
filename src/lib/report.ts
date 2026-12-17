@@ -9,6 +9,7 @@ import { dayInfo, holdingDay, macroStatus, quotes, spyBaseline } from "./market"
 import { getRules, getTuning } from "./state";
 import { fmtDay, fmtIST } from "./time";
 import { renderHtml, renderText, type ReportView } from "./report-email";
+import { LAST_DAY_BUY_CUTOFF_MIN } from "./risk";
 
 
 export interface ReportData {
@@ -96,12 +97,25 @@ export async function buildReport(now = new Date()): Promise<ReportData> {
       ? "None."
       : `${sectors.length ? `${sectors.join(" and ")} sector${sectors.length > 1 ? "s" : ""}.` : ""}${sectors.length ? " " : ""}${rules.excluded_tickers.length ? `Stocks: ${rules.excluded_tickers.join(", ")}.` : "No individual stocks."}`;
   const notes: ReportView["notes"] = [];
-  if (kind === "last")
-    notes.push({
-      kind: "warn",
-      title: "Last day of the pilot: no new buys",
-      body: `The ${openTrades.length} open position${openTrades.length === 1 ? " is" : "s are"} sold before the close${lastPilot ? `, by ${fmtIST(new Date(lastPilot.close.getTime() - 45 * 60_000)).replace(", ", " at ")}` : ""}.`,
-    });
+  const tradesSoFar = Number(totals.closed) + Number(totals.open);
+  const catchUp = kind === "last" && tradesSoFar < rules.min_trades_target;
+  if (kind === "last") {
+    const soldBy = lastPilot ? `, by ${fmtIST(new Date(lastPilot.close.getTime() - 45 * 60_000)).replace(", ", " at ")}` : "";
+    const buyUntil = lastPilot ? fmtIST(new Date(lastPilot.close.getTime() - LAST_DAY_BUY_CUTOFF_MIN * 60_000)).replace(/^.*, /, "") : null;
+    notes.push(
+      catchUp
+        ? {
+            kind: "warn",
+            title: `Last day of the pilot: catch-up buys only, up to ${rules.min_trades_target} trades`,
+            body: `It has ${tradesSoFar} of ${rules.min_trades_target} trades, so it may still buy on news that clears every rule${buyUntil ? ` until ${buyUntil}` : ""}. Every open position is sold before the close${soldBy}.`,
+          }
+        : {
+            kind: "warn",
+            title: "Last day of the pilot: no new buys",
+            body: `The ${openTrades.length} open position${openTrades.length === 1 ? " is" : "s are"} sold before the close${soldBy}.`,
+          },
+    );
+  }
   for (const e of macro.events)
     notes.push({ kind: "warn", title: e.event, body: `${fmtIST(e.at)}. New positions are capped at ${rules.macro_day_max_pct}% and there are no buys around the release.` });
   if (kind === "first") notes.push({ kind: "info", title: "First day of the pilot", body: "News scanning starts at 18:00 IST and the US market opens at 20:00 IST." });
@@ -171,7 +185,7 @@ export async function buildReport(now = new Date()): Promise<ReportData> {
           : { read: newsCount, scored: signalCount, reasons: rejectedCounts.map((r) => [String(r.why), Number(r.n)] as [string, number]) },
     notes,
     candidates:
-      kind === "last"
+      kind === "last" && !catchUp
         ? null
         : shortlisted.map((s) => ({
             ticker: String(s.ticker),

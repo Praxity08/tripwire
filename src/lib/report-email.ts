@@ -208,7 +208,8 @@ export function summary(d: ReportView): string {
 export function preheader(d: ReportView): string {
   const pf = d.portfolio;
   if (d.kind === "first") return `Day 1 of the pilot: ${money(pf.start, false, 0)} in cash, news scanning from 18:00 IST.`;
-  if (d.kind === "last") return `Last day: ${money(pf.value)} (${sgn(pf.ret)}). No new buys; ${d.open.length} positions close tonight.`;
+  if (d.kind === "last")
+    return `Last day: ${money(pf.value)} (${sgn(pf.ret)}). ${pf.completed + pf.open < pf.target ? `Catch-up buys up to ${pf.target} trades` : "No new buys"}; every position closes tonight.`;
   const vs = pf.spy !== null ? ` vs S&amp;P ${sgn(pf.spy)}` : "";
   return `${money(pf.value)} (${sgn(pf.ret)}${vs}) · bought ${d.bought.length}, sold ${d.sold.length}, ${d.open.length} open.`;
 }

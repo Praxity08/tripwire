@@ -161,6 +161,8 @@ export async function enterShortlisted(): Promise<{ bought: string[]; rejected: 
   const heldTickers = new Set<string>([...positions.map((p) => p.symbol), ...openTrades.map((t) => t.ticker)]);
   const todayCount = await sql`SELECT count(*)::int AS n FROM trades WHERE entry_trading_day = ${day.today} AND status <> 'cancelled'`;
   let newToday = todayCount[0].n as number;
+  const pilotCount = await sql`SELECT count(*)::int AS n FROM trades WHERE entry_trading_day >= ${env.pilotStart()} AND status <> 'cancelled'`;
+  let pilotTrades = pilotCount[0].n as number;
   let cash = acct.cash;
   const pendingNotional = pending;
   const tickers = cands.map((c) => c.ticker);
@@ -213,6 +215,8 @@ export async function enterShortlisted(): Promise<{ bought: string[]; rejected: 
       dayPnlPct: acct.dayPnlPct,
       isMarketOpen: day.isOpen,
       isLastPilotDay: day.isLastPilotDay,
+      pilotTradeCount: pilotTrades,
+      minutesToClose: day.minutesToClose,
       isMacroDay: macro.isMacroDay,
       inMacroBlackout: macro.inBlackout,
     });
@@ -249,6 +253,7 @@ export async function enterShortlisted(): Promise<{ bought: string[]; rejected: 
       await sql`UPDATE signals SET status = 'traded' WHERE id = ${c.id}`;
       heldTickers.add(c.ticker);
       newToday++;
+      pilotTrades++;
       cash -= decision.notional;
       bought.push(`${c.ticker} x${decision.qty} (${decision.pct.toFixed(1)}%, score ${score.toFixed(2)})`);
     } catch (e) {

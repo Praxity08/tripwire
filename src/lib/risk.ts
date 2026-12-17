@@ -24,6 +24,9 @@ export interface EntryContext {
   dayPnlPct: number; // today's portfolio change in %
   isMarketOpen: boolean;
   isLastPilotDay: boolean;
+  /** trades bought so far in the pilot (pending, open or closed) */
+  pilotTradeCount: number;
+  minutesToClose: number | null;
   isMacroDay: boolean;
   inMacroBlackout: boolean;
 }
@@ -33,6 +36,9 @@ export type EntryDecision =
   | { ok: false; rule: string; reason: string };
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
+
+/** On the pilot's last day, catch-up buys stop this many minutes before the close (the forced sale is 45 minutes before it). */
+export const LAST_DAY_BUY_CUTOFF_MIN = 150;
 
 export function maxEntryPct(rules: Rules): number {
   return Math.max(0, rules.max_position_pct - rules.entry_buffer_pct);
@@ -52,7 +58,15 @@ export function checkEntry(c: EntryContext): EntryDecision {
   const notes: string[] = [];
 
   if (!c.isMarketOpen) return no("hours", "Market is closed (regular hours only)");
-  if (c.isLastPilotDay) return no("rule 3", "Last day of the pilot: no new buys");
+  if (c.isLastPilotDay) {
+    // Last day: everything is sold before the close. Buy only to reach the pilot's trade target, and only early enough
+    // that the position is held for well over an hour before the forced sale.
+    if (c.pilotTradeCount >= rules.min_trades_target)
+      return no("rule 3", `Last day of the pilot: ${c.pilotTradeCount} trades already meet the target of ${rules.min_trades_target}`);
+    if (c.minutesToClose === null || c.minutesToClose <= LAST_DAY_BUY_CUTOFF_MIN)
+      return no("rule 3", "Last day of the pilot: too close to the end-of-pilot sale for a new buy");
+    notes.push(`Last-day catch-up buy (${c.pilotTradeCount + 1} of ${rules.min_trades_target}); sold at the end of the pilot`);
+  }
   if (!c.newsUrl || !c.reason) return no("rule 4", "No news link or written reason");
   const excluded = exclusionOf(c.ticker, c.sector, rules);
   if (excluded) return no("karthik", excluded);

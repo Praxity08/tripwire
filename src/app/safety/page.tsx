@@ -24,7 +24,7 @@ function guardRules(r: Rules, stop: number, target: number, threshold: number) {
     { t: "Cash only, never margin", d: `Spending is limited to settled cash minus a ${r.cash_buffer_pct}% buffer. Alpaca’s borrowing power is never used. No short selling, no options.` },
     {
       t: `Sold within ${r.max_hold_days} trading days`,
-      d: "The day of purchase counts as day 1. Positions are sold by 01:45 IST on their last day. No new buys on the last day of the pilot, and everything is sold that day.",
+      d: "The day of purchase counts as day 1. Positions are sold by 01:45 IST on their last day. On the last day of the pilot it buys only if the pilot is still short of its 20-trade target, and not in the last 2.5 hours; everything is sold that day.",
     },
     { t: "Every order needs a news link", d: "An order must point to a stored news item or filing with a working link and a written reason, or it is refused." },
     { t: `Minimum score of ${threshold.toFixed(2)}`, d: "A quiet day is allowed. A trade without a good reason is worse than no trade." },
